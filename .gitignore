@@ -1,0 +1,8 @@
+# .gitignore
+
+# Ignore environment file with secrets
+.env
+
+# Ignore runtime-generated data and log files
+data/
+logs/

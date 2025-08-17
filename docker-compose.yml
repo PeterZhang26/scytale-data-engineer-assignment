@@ -1,0 +1,58 @@
+# docker-compose.yml
+services:
+  # Defines the Postgres database service for the Airflow backend.
+  # Using Postgres is a production-ready best practice, providing more stability
+  # and scalability than the default SQLite, which is incompatible with the LocalExecutor.
+  postgres:
+    image: postgres:13
+    container_name: scytale-postgres
+    environment:
+      - POSTGRES_USER=airflow
+      - POSTG-RES_PASSWORD=airflow
+      - POSTGRES_DB=airflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+
+  # Main Airflow service.
+  airflow:
+    image: apache/airflow:2.11.0
+    container_name: scytale-airflow
+    depends_on:
+      - postgres
+    environment:
+      # Connection string for the Postgres backend.
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
+      # Using LocalExecutor allows tasks to run in parallel and is more powerful than SequentialExecutor.
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
+      # Disables the loading of example DAGs for a cleaner UI.
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      # Passes the GitHub PAT from the .env file into the container.
+      - GITHUB_PAT=${GITHUB_PAT}
+      # Adds the /opt/airflow directory to Python's path. Fix for runtime error when
+      # trying to import custom modules for DAGs
+      - PYTHONPATH=/opt/airflow
+    volumes:
+      # Maps local directories into the container for DAGs, scripts, data, and logs.
+      - ./dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - ./data:/opt/airflow/data
+      - ./logs:/opt/airflow/logs
+    ports:
+      - "8080:8080"
+    # Custom startup command to ensure a reliable and deterministic setup.
+    # Explicit user creation to resolve user and password error
+    command: >
+      bash -c "
+        # 1. Initialize the Airflow database.
+        airflow db init &&
+        # 2. Explicitly create the admin user to avoid login issues from the default setup.
+        airflow users create --username airflow --password airflow --firstname Admin --lastname User --role Admin --email admin@example.com;
+        # 3. Start the Airflow webserver and scheduler processes.
+        airflow webserver & airflow scheduler
+      "
+
+# Defines a named volume for persistent Postgres data.
+volumes:
+  postgres-db-volume:

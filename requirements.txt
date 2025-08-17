@@ -1,0 +1,7 @@
+# requirements.txt
+apache-airflow==2.11.0
+pandas
+pyarrow
+requests
+jsonschema
+tenacity
